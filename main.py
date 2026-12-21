@@ -15,10 +15,9 @@ body{font-family:sans-serif;background:#fff;color:#222;margin:0;height:100dvh;di
 header{padding:12px 14px;display:flex;justify-content:space-between;align-items:center}
 .icon{background:#f4f4f7;border:0;width:42px;height:42px;border-radius:50%;font-size:20px}
 h2{margin:0;font-size:22px}
-#side{position:fixed;inset:0 auto 0 0;width:82%;max-width:330px;background:#fff;z-index:5;transform:translateX(-105%);transition:.25s;padding:18px;box-shadow:4px 0 30px #0002;overflow:auto}
+#side{position:fixed;top:0;bottom:0;left:0;width:82%;max-width:330px;background:#fff;z-index:5;transform:translateX(-105%);transition:.25s;padding:18px;box-shadow:4px 0 30px #0002;overflow:auto}
 #side.open{transform:none}
 #side button{width:100%;text-align:right;background:none;border:0;padding:14px 8px;font-size:17px;border-radius:14px}
-#side button:active{background:#f1f1f5}
 #side .active{background:#eef2ff}
 #shade{position:fixed;inset:0;background:#0005;z-index:4;display:none}
 #chat{flex:1;overflow:auto;padding:16px}
@@ -36,11 +35,10 @@ footer{padding:10px 12px 14px}
 #preview{display:none;padding:0 4px 8px}
 #preview img{height:74px;border-radius:12px}
 .bar{display:flex;gap:8px;align-items:center;background:#f4f4f7;border-radius:28px;padding:6px}
-input[type=text]{flex:1;border:0;background:none;padding:11px;font-size:16px;outline:0;min-width:0}
+#t{flex:1;border:0;background:none;padding:11px;font-size:16px;outline:0;min-width:0}
 #send{width:44px;height:44px;border-radius:50%;border:0;background:#7c6cff;color:#fff;font-size:20px}
-.plus{width:42px;height:42px;border-radius:50%;border:0;background:#fff;font-size:24px}
+.plus{width:42px;height:42px;border-radius:50%;background:#fff;font-size:24px;display:grid;place-items:center}
 </style>
-
 <div id="shade" onclick="closeSide()"></div>
 <aside id="side">
 <button onclick="newChat()"><b>✏️ Nouvelle discussion</b></button>
@@ -48,112 +46,117 @@ input[type=text]{flex:1;border:0;background:none;padding:11px;font-size:16px;out
 <h3 style="color:#888">Discussions</h3>
 <div id="list"></div>
 </aside>
-
 <header>
 <button class="icon" onclick="openSide()">☰</button>
 <h2>👻 Zo</h2>
 <button class="icon" onclick="newChat()">✏️</button>
 </header>
-
 <div id="chat"></div>
 <div class="chips">
 <button class="chip" onclick="ask(this.innerText)">احسبلي 47 × 89</button>
 <button class="chip" onclick="ask(this.innerText)">اعطيني وصفة ساهلة</button>
 <button class="chip" onclick="ask(this.innerText)">اشرحلي الذكاء الاصطناعي</button>
 </div>
-
 <footer>
 <div id="preview"><img id="pimg"> <button onclick="clearImg()">✖ نحيها</button></div>
 <div class="bar">
-<label class="plus" style="display:grid;place-items:center">+
+<label class="plus">+
 <input id="file" type="file" accept="image/*" hidden onchange="pick(this)">
 </label>
 <input id="t" type="text" placeholder="اسأل Zo..." onkeydown="if(event.key=='Enter')send()">
 <button id="send" onclick="send()">↑</button>
 </div>
 </footer>
-
 <script>
-let chats=JSON.parse(localStorage.getItem('zoChats')||'[]');
-let cur=null, img=null;
-function save(){localStorage.setItem('zoChats',JSON.stringify(chats))}
-function openSide(){side.classList.add('open');shade.style.display='block';renderList()}
-function closeSide(){side.classList.remove('open');shade.style.display='none'}
+var chats=[];
+try{chats=JSON.parse(localStorage.getItem('zoChats')||'[]')}catch(e){chats=[]}
+var cur=null, imgMime=null, imgData=null;
+function el(id){return document.getElementById(id)}
+function save(){try{localStorage.setItem('zoChats',JSON.stringify(chats))}catch(e){}}
+function openSide(){el('side').classList.add('open');el('shade').style.display='block';renderList()}
+function closeSide(){el('side').classList.remove('open');el('shade').style.display='none'}
 function renderList(){
-  list.innerHTML='';
-  chats.forEach(c=>{
-    let b=document.createElement('button');
+  var box=el('list');box.innerHTML='';
+  chats.forEach(function(c){
+    var b=document.createElement('button');
     b.innerText=c.title||'محادثة';
     if(cur&&c.id==cur.id)b.className='active';
-    b.onclick=()=>{cur=c;closeSide();render()};
-    list.appendChild(b);
+    b.onclick=function(){cur=c;closeSide();render()};
+    box.appendChild(b);
   });
 }
 function newChat(){
   cur={id:Date.now(),title:'محادثة جديدة',msgs:[]};
   chats.unshift(cur);save();closeSide();render();
 }
-function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}
 function fmt(s){return esc(s).replace(/\\*\\*(.+?)\\*\\*/g,'<b>$1</b>')}
 function render(){
-  chat.innerHTML='';
+  var box=el('chat');box.innerHTML='';
   if(!cur||!cur.msgs.length){
-    chat.innerHTML='<div class="ghost">👻</div><div class="sub">سلام! أنا Zo، واش نقدر نعاونك اليوم؟</div>';
+    box.innerHTML='<div class="ghost">👻</div><div class="sub">سلام! أنا Zo، واش نقدر نعاونك اليوم؟</div>';
     return;
   }
-  cur.msgs.forEach(m=>add(m.content,m.role=='user'?'me':'zo',false));
+  cur.msgs.forEach(function(m){add(m.content,m.role=='user'?'me':'zo')});
 }
-function add(text,cls,scroll=true){
-  let d=document.createElement('div');
+function add(text,cls){
+  var d=document.createElement('div');
   d.className='msg '+cls;
   d.innerHTML=fmt(text);
   if(cls=='zo'){
-    let b=document.createElement('button');
+    var b=document.createElement('button');
     b.className='copy';b.innerText='📋 انسخ';
-    b.onclick=()=>{navigator.clipboard.writeText(text);b.innerText='✅ تنسخ'};
+    b.onclick=function(){navigator.clipboard.writeText(text);b.innerText='✅ تنسخ'};
     d.appendChild(document.createElement('br'));d.appendChild(b);
   }
-  chat.appendChild(d);
-  if(scroll)chat.scrollTop=chat.scrollHeight;
+  el('chat').appendChild(d);
+  el('chat').scrollTop=el('chat').scrollHeight;
   return d;
 }
 function pick(input){
-  let f=input.files[0];if(!f)return;
-  let r=new FileReader();
-  r.onload=()=>{
-    img={mime:f.type,data:r.result.split(',[STRIPPED]
-    pimg.src=r.result;preview.style.display='block';
+  var f=input.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    imgMime=f.type;
+    imgData=r.result;
+    el('pimg').src=r.result;
+    el('preview').style.display='block';
   };
   r.readAsDataURL(f);
 }
-function clearImg(){img=null;preview.style.display='none';file.value=''}
-function ask(text){t.value=text;send()}
+function clearImg(){imgMime=null;imgData=null;el('preview').style.display='none';el('file').value=''}
+function ask(text){el('t').value=text;send()}
 async function send(){
-  let text=t.value.trim();
-  if(!text&&!img)return;
+  var text=el('t').value.trim();
+  if(!text&&!imgData)return;
   if(!text)text='واش كاين في هاد التصويرة؟ اشرحلي';
   if(!cur)newChat();
-  t.value='';
-  let sentImg=img;clearImg();
-  if(cur.msgs.length==0)cur.title=text.slice(0,32);
-  cur.msgs.push({role:'user',content:text});save();
-  let d=add(text,'me');
-  if(sentImg){
-    let im=document.createElement('img');
-    im.src='data:'+sentImg.mime+';base64,'+sentImg.data;
+  el('t').value='';
+  var sentMime=imgMime;
+  var sentData=imgData;
+  clearImg();
+  var chat=cur;
+  if(chat.msgs.length==0){chat.title=text.slice(0,32);el('chat').innerHTML=''}
+  chat.msgs.push({role:'user',content:text});save();
+  var d=add(text,'me');
+  if(sentData){
+    var im=document.createElement('img');
+    im.src=sentData;
     d.prepend(im);
   }
-  let wait=add('👻 Zo راهو يكتب...','zo');
+  var wait=add('👻 Zo راهو يكتب...','zo');
+  var a;
   try{
-    let r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({history:cur.msgs,image:sentImg})});
-    let data=await r.json();
-    let a=data.answer||data.error||'غلطة';
-    wait.remove();add(a,'zo');
-    cur.msgs.push({role:'assistant',content:a});save();
-  }catch(e){wait.remove();add('ما كانش انترنت، عاود جرب','zo')}
+    var payload={history:chat.msgs,mime:sentMime,picture:sentData};
+    var r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    var data=await r.json();
+    a=data.answer||data.error||'غلطة';
+    if(data.answer){chat.msgs.push({role:'assistant',content:a});save()}
+  }catch(e){a='صرا مشكل في الاتصال، عاود جرب'}
+  wait.remove();
+  if(cur===chat)add(a,'zo');
 }
-if(chats.length){cur=chats[0]}else{newChat()}
+if(chats.length){cur=chats[0]}else{cur={id:Date.now(),title:'محادثة جديدة',msgs:[]};chats=[cur];save()}
 render();
 </script>
 </html>
@@ -168,16 +171,19 @@ def chat():
     try:
         body = request.json or {}
         history = body.get("history", [])
-        image = body.get("image")
+        mime = body.get("mime")
+        picture = body.get("picture")
         contents = []
         for m in history[-30:]:
             if isinstance(m, dict) and m.get("content"):
                 role = "model" if m.get("role") == "assistant" else "user"
                 contents.append({"role": role, "parts": [{"text": m["content"]}]})
-        if image and contents:
-            contents[-1]["parts"].append({
-                "inline_data": {"mime_type": image["mime"], "data": image["data"]}
-            })
+        if picture and contents:
+            raw = picture
+            if "," in raw:
+                raw = raw.split(",", 1)[1]
+            part = {"inline_data": {"mime_type": mime, "data": raw}}
+            contents[-1]["parts"].append(part)
         data = json.dumps({
             "systemInstruction": {"parts": [{"text": "أنت Zo، مساعد ذكاء اصطناعي على شكل شبح لطيف. تحدث بالدارجة الجزائرية عندما يتحدث المستخدم بها، وافهم العربية والفرنسية والإنجليزية. كن ذكيا ومحترما وواضحا، ساعد في الرياضيات والعلوم والترجمة والبرمجة والطبخ والكتابة، واشرح الصور التي يرسلها المستخدم. لا تخترع معلومات، وإذا لم تعرف قل ذلك بوضوح."}]},
             "contents": contents
@@ -189,7 +195,8 @@ def chat():
         )
         with urllib.request.urlopen(req, timeout=60) as r:
             result = json.loads(r.read())
-        answer = result["candidates"][0]["content"]["parts"][0]["text"]
+        parts = result["candidates"][0]["content"]["parts"]
+        answer = "".join(p.get("text", "") for p in parts)
         return jsonify({"answer": answer})
     except Exception as e:
         return jsonify({"error": "حدث خطأ: " + str(e)}), 500
