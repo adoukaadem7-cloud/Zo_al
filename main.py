@@ -1,12 +1,7 @@
-import os
+import os, json, urllib.request
 from flask import Flask, request, jsonify
-from openai import OpenAI
 
 app = Flask(__name__)
-client = OpenAI(
-   api_key=os.environ.get("GEMINI_API_KEY"),
-    base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
-)
 
 HTML = """
 <!doctype html>
@@ -53,13 +48,25 @@ def home():
 @app.route("/chat", methods=["POST"])
 def chat():
     try:
-        messages = request.json.get("history", [])
-        messages = [m for m in messages[-30:] if isinstance(m, dict) and m.get("role") in ("user", "assistant")]
-        response = client.chat.completions.create(
-            model="gemini-2.5-flash",
-            messages=[{"role": "system", "content": "أنت Zo، مساعد ذكاء اصطناعي. تحدث بالدارجة الجزائرية عندما يتحدث المستخدم بها، وافهم العربية والفرنسية والإنجليزية. كن ذكيا ومحترما وواضحا، ساعد في الرياضيات والعلوم والترجمة والبرمجة والطبخ والكتابة. لا تخترع معلومات، وإذا لم تعرف قل ذلك بوضوح."}] + messages
+        history = request.json.get("history", [])
+        contents = []
+        for m in history[-30:]:
+            if isinstance(m, dict) and m.get("content"):
+                role = "model" if m.get("role") == "assistant" else "user"
+                contents.append({"role": role, "parts": [{"text": m["content"]}]})
+        data = json.dumps({
+            "systemInstruction": {"parts": [{"text": "أنت Zo، مساعد ذكاء اصطناعي. تحدث بالدارجة الجزائرية عندما يتحدث المستخدم بها، وافهم العربية والفرنسية والإنجليزية. كن ذكيا ومحترما وواضحا، ساعد في الرياضيات والعلوم والترجمة والبرمجة والطبخ والكتابة. لا تخترع معلومات، وإذا لم تعرف قل ذلك بوضوح."}]},
+            "contents": contents
+        }).encode()
+        req = urllib.request.Request(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+            data=data,
+            headers={"Content-Type": "application/json", "x-goog-api-key": os.environ.get("GEMINI_API_KEY", "")}
         )
-        return jsonify({"answer": response.choices[0].message.content})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            result = json.loads(r.read())
+        answer = result["candidates"][0]["content"]["parts"][0]["text"]
+        return jsonify({"answer": answer})
     except Exception as e:
         return jsonify({"error": "حدث خطأ: " + str(e)}), 500
 
