@@ -8,26 +8,32 @@ HTML = """
 <html lang="ar" dir="rtl">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Zo</title>
+<title>Zo 👻</title>
 <style>
 *{box-sizing:border-box}
-body{font-family:sans-serif;background:#0f0f12;color:#fff;margin:0;height:100dvh;display:flex;flex-direction:column}
-header{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #26262e}
-h2{margin:0;font-size:22px}
-#new{background:#26262e;color:#fff;border:0;padding:9px 13px;border-radius:20px}
-#chat{flex:1;overflow:auto;padding:16px}
-.msg{padding:12px 14px;margin:9px 0;border-radius:18px;white-space:pre-wrap;line-height:1.7;max-width:92%}
-.me{background:#2563eb;margin-right:auto;border-bottom-left-radius:5px}
-.zo{background:#1e1e24;margin-left:auto;border-bottom-right-radius:5px}
+body{font-family:sans-serif;background:#f7f7fa;color:#222;margin:0;height:100dvh;display:flex;flex-direction:column}
+header{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;background:#fff;border-bottom:1px solid #e5e7eb}
+h2{margin:0;font-size:24px}
+#new{background:#f1f1f5;color:#222;border:0;padding:9px 13px;border-radius:20px}
+#chat{flex:1;overflow:auto;padding:16px;background:radial-gradient(circle at top,#ffffff,#eef0ff)}
+.msg{padding:12px 14px;margin:9px 0;border-radius:20px;white-space:pre-wrap;line-height:1.7;max-width:92%;box-shadow:0 2px 10px #0001}
+.me{background:#7c6cff;color:#fff;margin-right:auto;border-bottom-left-radius:5px}
+.zo{background:#fff;margin-left:auto;border-bottom-right-radius:5px}
 .copy{background:none;border:0;color:#9ca3af;font-size:13px;padding:4px 0 0}
-footer{display:flex;gap:8px;padding:12px;border-top:1px solid #26262e}
-input{flex:1;padding:14px;border-radius:24px;border:1px solid #333;background:#1e1e24;color:#fff;font-size:16px}
-button#send{padding:0 20px;border-radius:24px;border:0;background:#22c55e;font-weight:bold}
-.chips{display:flex;gap:8px;padding:0 16px 10px;overflow:auto}
-.chip{background:#1e1e24;color:#ddd;border:1px solid #333;padding:8px 12px;border-radius:20px;white-space:nowrap}
+footer{display:flex;gap:8px;padding:12px;background:#fff;border-top:1px solid #e5e7eb}
+input{flex:1;padding:14px;border-radius:24px;border:1px solid #ddd;background:#f7f7fa;color:#222;font-size:16px}
+button#send{padding:0 20px;border-radius:24px;border:0;background:#7c6cff;color:#fff;font-weight:bold}
+.chips{display:flex;gap:8px;padding:10px 16px;overflow:auto;background:#f7f7fa}
+.chip{background:#fff;color:#444;border:1px solid #e5e7eb;padding:8px 12px;border-radius:20px;white-space:nowrap}
+.ghost{font-size:54px;text-align:center;margin:18px 0 4px;animation:float 2.5s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.sub{text-align:center;color:#888;margin-bottom:14px}
 </style>
-<header><h2>🤖 Zo</h2><button id="new" onclick="location.reload()">محادثة جديدة</button></header>
-<div id="chat"><div class="msg zo">سلام! أنا Zo، واش نقدر نعاونك اليوم؟</div></div>
+<header><h2>👻 Zo</h2><button id="new" onclick="location.reload()">محادثة جديدة</button></header>
+<div id="chat">
+<div class="ghost">👻</div>
+<div class="sub">سلام! أنا Zo، واش نقدر نعاونك اليوم؟</div>
+</div>
 <div class="chips">
 <button class="chip" onclick="ask(this.innerText)">احسبلي 47 × 89</button>
 <button class="chip" onclick="ask(this.innerText)">اعطيني وصفة ساهلة</button>
@@ -60,7 +66,7 @@ async function send(){
   let text=t.value.trim();if(!text)return;
   t.value='';add(text,'me');
   history.push({role:'user',content:text});
-  let wait=add('Zo راهو يكتب...','zo');
+  let wait=add('👻 Zo راهو يكتب...','zo');
   try{
     let r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({history})});
     let d=await r.json();
@@ -87,7 +93,7 @@ def chat():
                 role = "model" if m.get("role") == "assistant" else "user"
                 contents.append({"role": role, "parts": [{"text": m["content"]}]})
         data = json.dumps({
-            "systemInstruction": {"parts": [{"text": "أنت Zo، مساعد ذكاء اصطناعي. تحدث بالدارجة الجزائرية عندما يتحدث المستخدم بها، وافهم العربية والفرنسية والإنجليزية. كن ذكيا ومحترما وواضحا، ساعد في الرياضيات والعلوم والترجمة والبرمجة والطبخ والكتابة. لا تخترع معلومات، وإذا لم تعرف قل ذلك بوضوح."}]},
+            "systemInstruction": {"parts": [{"text": "أنت Zo، مساعد ذكاء اصطناعي على شكل شبح لطيف. تحدث بالدارجة الجزائرية عندما يتحدث المستخدم بها، وافهم العربية والفرنسية والإنجليزية. كن ذكيا ومحترما وواضحا، ساعد في الرياضيات والعلوم والترجمة والبرمجة والطبخ والكتابة. لا تخترع معلومات، وإذا لم تعرف قل ذلك بوضوح."}]},
             "contents": contents
         }).encode()
         req = urllib.request.Request(
