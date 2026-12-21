@@ -10,32 +10,64 @@ HTML = """
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Zo</title>
 <style>
-body{font-family:sans-serif;background:#111;color:#fff;margin:0;padding:16px}
-#chat{height:75vh;overflow:auto}
-.msg{padding:10px;margin:8px 0;border-radius:12px;white-space:pre-wrap}
-.me{background:#2563eb}
-.zo{background:#222}
-input{width:75%;padding:12px;border-radius:10px;border:0}
-button{padding:12px;border-radius:10px;border:0;background:#22c55e}
+*{box-sizing:border-box}
+body{font-family:sans-serif;background:#0f0f12;color:#fff;margin:0;height:100dvh;display:flex;flex-direction:column}
+header{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #26262e}
+h2{margin:0;font-size:22px}
+#new{background:#26262e;color:#fff;border:0;padding:9px 13px;border-radius:20px}
+#chat{flex:1;overflow:auto;padding:16px}
+.msg{padding:12px 14px;margin:9px 0;border-radius:18px;white-space:pre-wrap;line-height:1.7;max-width:92%}
+.me{background:#2563eb;margin-right:auto;border-bottom-left-radius:5px}
+.zo{background:#1e1e24;margin-left:auto;border-bottom-right-radius:5px}
+.copy{background:none;border:0;color:#9ca3af;font-size:13px;padding:4px 0 0}
+footer{display:flex;gap:8px;padding:12px;border-top:1px solid #26262e}
+input{flex:1;padding:14px;border-radius:24px;border:1px solid #333;background:#1e1e24;color:#fff;font-size:16px}
+button#send{padding:0 20px;border-radius:24px;border:0;background:#22c55e;font-weight:bold}
+.chips{display:flex;gap:8px;padding:0 16px 10px;overflow:auto}
+.chip{background:#1e1e24;color:#ddd;border:1px solid #333;padding:8px 12px;border-radius:20px;white-space:nowrap}
 </style>
-<h2>Zo 🤖</h2>
-<div id="chat"></div>
-<input id="t" placeholder="اكتب هنا...">
-<button onclick="send()">ابعت</button>
+<header><h2>🤖 Zo</h2><button id="new" onclick="location.reload()">محادثة جديدة</button></header>
+<div id="chat"><div class="msg zo">سلام! أنا Zo، واش نقدر نعاونك اليوم؟</div></div>
+<div class="chips">
+<button class="chip" onclick="ask(this.innerText)">احسبلي 47 × 89</button>
+<button class="chip" onclick="ask(this.innerText)">اعطيني وصفة ساهلة</button>
+<button class="chip" onclick="ask(this.innerText)">اشرحلي الذكاء الاصطناعي</button>
+</div>
+<footer>
+<input id="t" placeholder="اكتب هنا..." onkeydown="if(event.key=='Enter')send()">
+<button id="send" onclick="send()">ابعت</button>
+</footer>
 <script>
 let history=[];
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+function fmt(s){return esc(s).replace(/\\*\\*(.+?)\\*\\*/g,'<b>$1</b>')}
+function add(text,cls){
+  let d=document.createElement('div');
+  d.className='msg '+cls;
+  d.innerHTML=fmt(text);
+  if(cls=='zo'){
+    let b=document.createElement('button');
+    b.className='copy';b.innerText='📋 انسخ';
+    b.onclick=()=>{navigator.clipboard.writeText(text);b.innerText='✅ تنسخ'};
+    d.appendChild(document.createElement('br'));d.appendChild(b);
+  }
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;
+  return d;
+}
+function ask(text){document.getElementById('t').value=text;send()}
 async function send(){
   let t=document.getElementById('t');
-  let text=t.value.trim(); if(!text)return;
-  t.value='';
-  chat.innerHTML+='<div class="msg me">'+text+'</div>';
+  let text=t.value.trim();if(!text)return;
+  t.value='';add(text,'me');
   history.push({role:'user',content:text});
-  let r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({history})});
-  let d=await r.json();
-  let a=d.answer||d.error||'غلطة';
-  history.push({role:'assistant',content:a});
-  chat.innerHTML+='<div class="msg zo">'+a+'</div>';
-  chat.scrollTop=chat.scrollHeight;
+  let wait=add('Zo راهو يكتب...','zo');
+  try{
+    let r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({history})});
+    let d=await r.json();
+    let a=d.answer||d.error||'غلطة';
+    wait.remove();add(a,'zo');
+    history.push({role:'assistant',content:a});
+  }catch(e){wait.remove();add('ما كانش انترنت، عاود جرب','zo')}
 }
 </script>
 </html>
