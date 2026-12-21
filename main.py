@@ -4,8 +4,8 @@ from openai import OpenAI
 
 app = Flask(__name__)
 client = OpenAI(
-    api_key=os.environ.get("GROQ_API_KEY"),
-    base_url="https://api.groq.com/openai/v1"
+   api_key=os.environ.get("GEMINI_API_KEY"),
+    base_url="https://generativelanguage.googleapis.com/v1beta/openai/"
 )
 
 HTML = """
@@ -56,7 +56,7 @@ def chat():
         messages = request.json.get("history", [])
         messages = [m for m in messages[-30:] if isinstance(m, dict) and m.get("role") in ("user", "assistant")]
         response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="gemini-2.5-flash",
             messages=[{"role": "system", "content": "أنت Zo، مساعد ذكاء اصطناعي. تحدث بالدارجة الجزائرية عندما يتحدث المستخدم بها، وافهم العربية والفرنسية والإنجليزية. كن ذكيا ومحترما وواضحا، ساعد في الرياضيات والعلوم والترجمة والبرمجة والطبخ والكتابة. لا تخترع معلومات، وإذا لم تعرف قل ذلك بوضوح."}] + messages
         )
         return jsonify({"answer": response.choices[0].message.content})
