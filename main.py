@@ -20,52 +20,73 @@ PAGE = """<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Zo</title>
 <style>
-*{box-sizing:border-box}body{font-family:sans-serif;background:#fff;color:#111;margin:0;height:100dvh;display:flex;flex-direction:column}
-header{padding:14px;text-align:center;border-bottom:1px solid #e5e7eb}header h1{margin:0}header p{margin:4px 0;color:#6b7280;font-size:13px}header a{color:#2563eb;text-decoration:none;margin:0 6px}
-#chat{flex:1;overflow:auto;padding:15px;max-width:800px;width:100%;margin:auto}
-.msg{padding:12px 14px;margin:10px 0;border-radius:16px;white-space:pre-wrap;line-height:1.7;max-width:88%}
-.me{background:#2563eb;color:#fff;margin-right:auto}.bot{background:#f1f5f9;margin-left:auto}
-.msg img{max-width:220px;border-radius:12px;display:block;margin-bottom:8px}
-#chips{display:flex;gap:8px;overflow:auto;padding:8px 12px;max-width:800px;width:100%;margin:auto}
-.chip{background:#fff;border:1px solid #d1d5db;padding:9px 13px;border-radius:999px;white-space:nowrap}
-#bar{display:flex;gap:8px;padding:12px;max-width:800px;width:100%;margin:auto;align-items:center}
-#box{flex:1;padding:14px;border-radius:999px;border:1px solid #d1d5db;background:#f9fafb;font-size:16px}
-.round{width:48px;height:48px;border-radius:50%;border:0;background:#e5e7eb;font-size:24px;flex:none}
-#send{background:#00c853;color:#fff;font-size:20px}
-#preview{display:none;padding:8px 15px;max-width:800px;width:100%;margin:auto}#preview img{height:70px;border-radius:12px}
+:root{--bg:#f3f7f6;--card:#fff;--ink:#12302e;--mute:#5d7572;--line:#d5e3e0;--acc:#0f766e}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1c1b;--card:#172a28;--ink:#e4f2ef;--mute:#92aba7;--line:#294340;--acc:#14958a}}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif}
+button,input{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:12px;min-height:44px;padding:0 14px}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 12px}header b{font-size:22px}
+#side{position:fixed;top:0;bottom:0;right:0;width:min(80vw,300px);background:var(--card);border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:8px;transform:translateX(105%);transition:transform .2s;z-index:2}
+#side.open{transform:none}#list{flex:1;overflow:auto}#list button{display:block;width:100%;text-align:start;border:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#list button.on{background:var(--bg)}
+#new{background:var(--acc);color:#fff;border:0;border-radius:999px}
+#chat,footer{width:100%;max-width:760px;margin:0 auto}#chat{flex:1;overflow:auto;padding:12px}
+.msg{white-space:pre-wrap;line-height:1.8;margin:12px 0}.me{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 14px;width:fit-content;max-width:85%}
+.msg img{display:block;max-width:220px;border-radius:12px}
+.hello{text-align:center;margin-top:22vh;font-size:24px}
+footer{padding:8px 12px 14px}#tools{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:8px}
+#box{width:100%;border:0;background:none;padding:10px;font-size:16px;outline:0}
+#row{display:flex;gap:8px}#row .sp{flex:1}.live{background:var(--acc)!important;color:#fff}
+#status{min-height:22px;color:var(--mute);font-size:13px;text-align:center}
 </style></head><body>
-<header><h1>Zo 🤖</h1><p>صنعو آدم محمد عدوكة</p></header>
-<div id="chat"></div>
-<div id="chips">
-<button class="chip" onclick="quick(this)">احسبلي 47 × 89</button>
-<button class="chip" onclick="quick(this)">اعطيني وصفة ساهلة</button>
-<button class="chip" onclick="quick(this)">شكون صنعك؟</button>
-<button class="chip" onclick="quick(this)">علمني البرمجة</button>
-</div>
-<div id="preview"><img id="prevImg"></div>
-<div id="bar">
-<button class="round" onclick="document.getElementById('file').click()">+</button>
-<input type="file" id="file" accept="image/*" hidden>
+<header><button onclick="side.classList.toggle('open')" aria-label="المحادثات">☰</button><b>Zo 🤖</b><button onclick="newChat()" aria-label="محادثة جديدة">✚</button></header>
+<nav id="side"><b>المحادثات</b><div id="list"></div><button id="new" onclick="newChat()">محادثة جديدة</button><button onclick="side.classList.remove('open')">سكّر</button></nav>
+<main id="chat"></main>
+<footer><div id="status"></div><div id="tools">
 <input id="box" placeholder="اسقسي Zo..." onkeydown="if(event.key==='Enter')send()">
-<button class="round" id="send" onclick="send()">➤</button>
-</div>
+<div id="row">
+<button onclick="file.click()" aria-label="تصويرة">＋</button><input type="file" id="file" accept="image/*" hidden>
+<span class="sp"></span>
+<button id="mic" onclick="toggleVoice()">🎤 هدر</button>
+<button onclick="send()" aria-label="ابعت">➤</button>
+</div></div></footer>
 <script>
-let history=[],picture=null,mime=null;
-show("سلام! أنا Zo 🤖 اسقسيني ولا اضغط + وابعت تصويرة.","bot");
-function show(t,who,img){let c=document.getElementById("chat"),d=document.createElement("div");d.className="msg "+who;if(img){let i=document.createElement("img");i.src=img;d.appendChild(i);}d.appendChild(document.createTextNode(t));c.appendChild(d);c.scrollTop=c.scrollHeight;return d;}
-function quick(b){document.getElementById("box").value=b.textContent;send();}
-document.getElementById("file").onchange=function(e){let f=e.target.files[0];if(!f)return;mime=f.type;let r=new FileReader();r.onload=function(){picture=r.result;document.getElementById("prevImg").src=picture;document.getElementById("preview").style.display="block";};r.readAsDataURL(f);};
+const $=id=>document.getElementById(id),side=$("side"),chat=$("chat"),box=$("box"),file=$("file"),mic=$("mic"),status=$("status");
+let chats=[];try{chats=JSON.parse(localStorage.getItem("zo"))||[]}catch(e){}
+let cur,picture=null,mime=null,voice=false,busy=false,rec=null;
+function save(){try{localStorage.setItem("zo",JSON.stringify(chats.slice(0,20)))}catch(e){}}
+function newChat(){cur={history:[]};side.classList.remove("open");render();}
+function show(t,who,img){let h=chat.querySelector(".hello");if(h)h.remove();let d=document.createElement("div");d.className="msg "+who;if(img){let i=document.createElement("img");i.src=img;d.appendChild(i);}d.appendChild(document.createTextNode(t));chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;}
+function render(){chat.textContent="";if(!cur.history.length){let h=document.createElement("div");h.className="hello";h.textContent="سلام! واش نقدر نعاونك؟";chat.appendChild(h);}
+ cur.history.forEach(m=>show(m.content,m.role==="user"?"me":"bot"));
+ $("list").textContent="";chats.forEach(c=>{let b=document.createElement("button");b.textContent=c.history[0].content;if(c===cur)b.className="on";b.onclick=()=>{cur=c;side.classList.remove("open");render();};$("list").appendChild(b);});}
+file.onchange=()=>{let f=file.files[0];if(!f)return;mime=f.type;let r=new FileReader();r.onload=()=>{picture=r.result;status.textContent="التصويرة واجدة";};r.readAsDataURL(f);};
 async function send(){
- let box=document.getElementById("box"),text=box.value.trim();
- if(!text&&!picture)return;if(!text)text="اشرحلي هاد التصويرة";box.value="";
- show(text,"me",picture);history.push({role:"user",content:text});
- let wait=show("Zo راهو يكتب...","bot");
- try{
-  let r=await fetch("/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({history:history,picture:picture,mime:mime})});
-  let d=await r.json(),ans=d.answer||d.error||"صرا خطأ";wait.textContent=ans;if(d.answer)history.push({role:"assistant",content:ans});else history.pop();
- }catch(e){wait.textContent="ما قدرتش نتصل، عاود جرب.";history.pop();}
- picture=null;mime=null;document.getElementById("preview").style.display="none";document.getElementById("file").value="";
+ let text=box.value.trim();if(busy||(!text&&!picture))return;
+ if(!text)text="اشرحلي هاد التصويرة";
+ busy=true;box.value="";status.textContent="";
+ let c=cur,img=picture,type=mime;picture=mime=null;file.value="";
+ show(text,"me",img);c.history.push({role:"user",content:text});
+ let wait=show("Zo راهو يكتب...","bot"),ans="ما قدرتش نتصل، عاود جرب.",ok=false;
+ try{let r=await fetch("/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({history:c.history,picture:img,mime:type})});
+  let d=await r.json();ok=!!d.answer;ans=d.answer||d.error||ans;}catch(e){}
+ wait.textContent=ans;
+ if(ok){c.history.push({role:"assistant",content:ans});if(!chats.includes(c))chats.unshift(c);save();if(c===cur)render();}else c.history.pop();
+ busy=false;if(voice)speak(ans);
 }
+function speak(t){if(!window.speechSynthesis){listen();return;}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t.replace(/[*#`_]/g,""));u.lang=/[\\u0600-\\u06FF]/.test(t)?"ar-SA":"fr-FR";u.onend=()=>{if(voice)listen();};speechSynthesis.speak(u);}
+function listen(){
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!R){stopVoice("المتصفح ما يدعمش الصوت، جرب Chrome.");return;}
+ let heard=false;rec=new R();rec.lang="ar-DZ";status.textContent="راني نسمع فيك...";
+ rec.onresult=e=>{heard=true;box.value=e.results[0][0].transcript;send();};
+ rec.onerror=()=>stopVoice("ما سمعتكش، تأكد من إذن الميكرو.");
+ rec.onend=()=>{if(!heard&&voice)stopVoice("");};
+ rec.start();
+}
+function toggleVoice(){if(voice){stopVoice("");return;}if(busy)return;voice=true;mic.className="live";mic.textContent="⏹ حبس";if(window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(""));listen();}
+function stopVoice(msg){voice=false;mic.className="";mic.textContent="🎤 هدر";status.textContent=msg;if(rec){rec.onend=rec.onerror=rec.onresult=null;rec.abort();}if(window.speechSynthesis)speechSynthesis.cancel();}
+newChat();
 </script></body></html>"""
 
 def creator_reply(text):
