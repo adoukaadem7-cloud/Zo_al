@@ -1,4 +1,4 @@
-import os, json, secrets, urllib.request, urllib.parse
+import os, json, secrets, hashlib, urllib.request, urllib.parse
 from flask import Flask, request, jsonify, session, redirect
 from werkzeug.middleware.proxy_fix import ProxyFix
 try:
@@ -9,7 +9,8 @@ except Exception:
 
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
-app.secret_key = os.environ["SECRET_KEY"]
+_seed = os.environ.get("GOOGLE_CLIENT_SECRET")
+app.secret_key = os.environ.get("SECRET_KEY") or (hashlib.sha256(("zo-session:" + _seed).encode()).hexdigest() if _seed else secrets.token_hex(32))
 if Limiter:
     limiter = Limiter(get_remote_address, app=app, default_limits=[])
 else:
