@@ -1,5 +1,5 @@
-import os, json, secrets, hashlib, urllib.request, urllib.parse
-from flask import Flask, request, jsonify, session, redirect
+import os, json, urllib.request
+from flask import Flask, request, jsonify
 from werkzeug.middleware.proxy_fix import ProxyFix
 try:
     from flask_limiter import Limiter
@@ -9,8 +9,6 @@ except Exception:
 
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
-_seed = os.environ.get("GOOGLE_CLIENT_SECRET")
-app.secret_key = os.environ.get("SECRET_KEY") or (hashlib.sha256(("zo-session:" + _seed).encode()).hexdigest() if _seed else secrets.token_hex(32))
 if Limiter:
     limiter = Limiter(get_remote_address, app=app, default_limits=[])
 else:
@@ -36,7 +34,7 @@ header{padding:14px;text-align:center;border-bottom:1px solid #e5e7eb}header h1{
 #send{background:#00c853;color:#fff;font-size:20px}
 #preview{display:none;padding:8px 15px;max-width:800px;width:100%;margin:auto}#preview img{height:70px;border-radius:12px}
 </style></head><body>
-<header><h1>Zo 🤖</h1><p>صنعو آدم محمد عدوكة</p><a href="/login">دخول بـ Google</a><a href="/logout">خروج</a></header>
+<header><h1>Zo 🤖</h1><p>صنعو آدم محمد عدوكة</p></header>
 <div id="chat"></div>
 <div id="chips">
 <button class="chip" onclick="quick(this)">احسبلي 47 × 89</button>
@@ -53,7 +51,7 @@ header{padding:14px;text-align:center;border-bottom:1px solid #e5e7eb}header h1{
 </div>
 <script>
 let history=[],picture=null,mime=null;
-show("سلام! أنا Zo 🤖 ادخل بـ Google من الفوق، ومن بعد اسقسيني ولا اضغط + وابعت تصويرة.","bot");
+show("سلام! أنا Zo 🤖 اسقسيني ولا اضغط + وابعت تصويرة.","bot");
 function show(t,who,img){let c=document.getElementById("chat"),d=document.createElement("div");d.className="msg "+who;if(img){let i=document.createElement("img");i.src=img;d.appendChild(i);}d.appendChild(document.createTextNode(t));c.appendChild(d);c.scrollTop=c.scrollHeight;return d;}
 function quick(b){document.getElementById("box").value=b.textContent;send();}
 document.getElementById("file").onchange=function(e){let f=e.target.files[0];if(!f)return;mime=f.type;let r=new FileReader();r.onload=function(){picture=r.result;document.getElementById("prevImg").src=picture;document.getElementById("preview").style.display="block";};r.readAsDataURL(f);};
@@ -84,38 +82,7 @@ def creator_reply(text):
 def home():
     return PAGE
 
-@app.route("/login")
-def login():
-    params = {"client_id": os.environ.get("GOOGLE_CLIENT_ID",""), "redirect_uri": request.url_root.rstrip("/")+"/auth/callback", "response_type":"code", "scope":"openid email profile", "prompt":"select_account"}
-    session["state"] = params["state"] = secrets.token_urlsafe(16)
-    return redirect("https://accounts.google.com/o/oauth2/v2/auth?"+urllib.parse.urlencode(params))
-
-@app.route("/auth/callback")
-def auth_callback():
-    code = request.args.get("code")
-    if not code or request.args.get("state") != session.pop("state", None):
-        return redirect("/")
-    try:
-        data = urllib.parse.urlencode({"code":code,"client_id":os.environ.get("GOOGLE_CLIENT_ID",""),"client_secret":os.environ.get("GOOGLE_CLIENT_SECRET",""),"redirect_uri":request.url_root.rstrip("/")+"/auth/callback","grant_type":"authorization_code"}).encode()
-        req = urllib.request.Request("https://oauth2.googleapis.com/token", data=data)
-        with urllib.request.urlopen(req, timeout=30) as r:
-            token = json.loads(r.read())["access_token"]
-        req = urllib.request.Request("https://openidconnect.googleapis.com/v1/userinfo", headers={"Authorization":"Bearer "+token})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            user = json.loads(r.read())
-        session["user"] = {"name":user.get("name"),"email":user.get("email"),"picture":user.get("picture")}
-    except Exception as e:
-        app.logger.error("Google login failed: %s", e)
-    return redirect("/")
-
-@app.route("/logout")
-def logout():
-    session.clear()
-    return redirect("/")
-
 def chat_view():
-    if "user" not in session:
-        return jsonify({"error":"لازم تدخل بـ Google من الفوق قبل ما تهدر مع Zo."}), 401
     body = request.get_json(silent=True) or {}
     history = body.get("history", [])
     picture = body.get("picture")
