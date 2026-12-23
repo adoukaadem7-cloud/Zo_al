@@ -34,7 +34,7 @@ def record_visit():
         "visitor": visitor,
     })
 
-SYSTEM = "انت Zo، مساعد ذكي لطيف صنعك آدم محمد عدوكة من الجزائر. إذا سقساوك شكون صنعك قول صنعني آدم محمد عدوكة وما تقولش Google. جاوب بطريقة ساهلة."
+SYSTEM = "انت Zo، مساعد ذكي لطيف صنعك آدم محمد عدوكة من الجزائر. إذا سقساوك شكون صنعك قول صنعني آدم محمد عدوكة وما تقولش Google. تقدر تشوف التصاور وتعدل عليهم، عمرك ما تقول منقدرش نشوف ولا منقدرش نعدل. جاوب بالدارجة بطريقة ساهلة."
 
 PAGE = r"""<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
@@ -56,6 +56,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:10p
 .msg{white-space:pre-wrap;line-height:1.8;margin:12px 0;overflow-wrap:anywhere}
 .me{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px 14px;width:fit-content;max-width:85%}
 .msg img{display:block;max-width:220px;border-radius:12px}
+.msg img.out{max-width:100%}
 .msg pre{overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:left}
 .copy{display:block;font-size:13px;padding:4px 10px}
 .hello{text-align:center;margin-top:22vh;font-size:24px}
@@ -84,7 +85,7 @@ function save(){try{localStorage.setItem("zo",JSON.stringify(chats.slice(0,20).m
 function newChat(){cur={history:[]};side.classList.remove("open");render();}
 function clearAll(){if(!confirm("متأكد تحب تمسح كامل المحادثات؟"))return;chats=[];save();newChat();}
 function format(t){return t.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/```\w*\n?([\s\S]*?)```/g,"<pre dir='ltr'>$1</pre>").replace(/`([^`\n]+)`/g,"<code>$1</code>").replace(/\*\*([^*\n]+)\*\*/g,"<b>$1</b>").replace(/^#{1,6} (.*)$/gm,"<b>$1</b>");}
-function fillBot(d,t){d.innerHTML=format(t);let n=document.createElement("button");n.className="copy";n.textContent="📋 انسخ";n.onclick=()=>navigator.clipboard.writeText(t).then(()=>n.textContent="✅ تنسخ");d.appendChild(n);}
+function fillBot(d,t,img){d.innerHTML="";if(img){let i=document.createElement("img");i.className="out";i.src=img;d.appendChild(i);}let s=document.createElement("span");s.innerHTML=format(t);d.appendChild(s);let n=document.createElement("button");n.className="copy";n.textContent="📋 انسخ";n.onclick=()=>navigator.clipboard.writeText(t).then(()=>n.textContent="✅ تنسخ");d.appendChild(n);}
 function show(t,who,img){let h=chat.querySelector(".hello");if(h)h.remove();let d=document.createElement("div");d.className="msg "+who;d.dir="auto";if(img){let i=document.createElement("img");i.src=img;d.appendChild(i);}d.appendChild(document.createTextNode(t));chat.appendChild(d);chat.scrollTop=chat.scrollHeight;return d;}
 function render(){chat.textContent="";if(!cur.history.length){let h=document.createElement("div");h.className="hello";h.textContent="سلام! واش نقدر نعاونك؟";chat.appendChild(h);}
  cur.history.forEach(m=>{if(m.role==="user")show(m.content,"me");else fillBot(show("","bot"),m.content);});
@@ -99,10 +100,10 @@ async function send(){
  let c=cur,img=picture;picture=null;file.value="";
  if(img)pics.set(c,img);
  show(text,"me",img);c.history.push({role:"user",content:text});
- let wait=show("Zo راهو يكتب...","bot"),ans="ما قدرتش نتصل، عاود جرب.",ok=false;
+ let wait=show("Zo راهو يكتب...","bot"),ans="ما قدرتش نتصل، عاود جرب.",ok=false,outImg=null;
  try{let r=await fetch("/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({history:c.history.slice(-29),picture:pics.get(c)||null,mime:"image/jpeg",old_picture:!img})});
-  let d=await r.json();ok=!!d.answer;ans=d.answer||d.error||ans;}catch(e){}
- if(ok){c.history.push({role:"assistant",content:ans});if(!chats.includes(c))chats.unshift(c);save();if(c===cur)render();}
+  let d=await r.json();ok=!!d.answer;ans=d.answer||d.error||ans;outImg=d.image||null;if(outImg)pics.set(c,outImg);}catch(e){}
+ if(ok){c.history.push({role:"assistant",content:ans});if(!chats.includes(c))chats.unshift(c);save();fillBot(wait,ans,outImg);chat.scrollTop=chat.scrollHeight;}
  else{wait.textContent=ans;c.history.pop();}
  busy=false;if(voice)speak(ans);
 }
@@ -167,25 +168,45 @@ def chat_view():
     if not history:
         return jsonify({"error": "اكتب رسالة."}), 400
     picture = body.get("picture")
+    last = history[-1]["content"]
     if not picture or body.get("old_picture"):
-        special = creator_reply(history[-1]["content"])
+        special = creator_reply(last)
         if special:
             return jsonify({"answer": special})
+    edit_words = ["بدل", "دير", "زيد", "نحي", "احذف", "غير", "عدل", "لون", "حط", "ارسم", "خليها", "رجعها", "صنع", "اصنع", "ولد"]
+    wants_edit = picture and any(w in last for w in edit_words)
     try:
-        contents = []
-        for m in history[-29:]:
-            role = "model" if m.get("role") == "assistant" else "user"
-            contents.append({"role": role, "parts": [{"text": m["content"]}]})
-        if picture:
+        if wants_edit:
             raw = picture.split(",", 1)[-1]
-            contents[-1]["parts"].append({"inline_data": {"mime_type": body.get("mime") or "image/jpeg", "data": raw}})
+            mime = picture.split(";")[0].split(":")[-1] if picture.startswith("data:") else "image/jpeg"
+            contents = [{"role": "user", "parts": [
+                {"text": f"عدل هاد التصويرة كيما طلب المستخدم: {last}. رجع التصويرة المعدلة."},
+                {"inline_data": {"mime_type": mime, "data": raw}}
+            ]}]
+            model = "gemini-2.5-flash-image"
+        else:
+            contents = []
+            for m in history[-29:]:
+                role = "model" if m.get("role") == "assistant" else "user"
+                contents.append({"role": role, "parts": [{"text": m["content"]}]})
+            if picture:
+                raw = picture.split(",", 1)[-1]
+                mime = picture.split(";")[0].split(":")[-1] if picture.startswith("data:") else "image/jpeg"
+                contents[-1]["parts"].append({"inline_data": {"mime_type": mime, "data": raw}})
+            model = "gemini-2.5-flash"
         data = json.dumps({"systemInstruction": {"parts": [{"text": SYSTEM}]}, "contents": contents}).encode()
-        req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", data=data, headers={"Content-Type": "application/json", "x-goog-api-key": os.environ.get("GEMINI_API_KEY", "")})
-        with urllib.request.urlopen(req, timeout=60) as r:
+        req = urllib.request.Request(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", data=data, headers={"Content-Type": "application/json", "x-goog-api-key": os.environ.get("GEMINI_API_KEY", "")})
+        with urllib.request.urlopen(req, timeout=90) as r:
             result = json.loads(r.read())
         parts = result["candidates"][0]["content"]["parts"]
-        answer = "".join(p.get("text", "") for p in parts)
-        return jsonify({"answer": answer or "ما قدرتش نجاوب."})
+        answer, image = "", None
+        for p in parts:
+            if p.get("text"):
+                answer += p["text"]
+            d = p.get("inlineData") or p.get("inline_data")
+            if d:
+                image = f"data:{d.get('mimeType') or d.get('mime_type', 'image/png')};base64,{d['data']}"
+        return jsonify({"answer": answer or "هاك، درتهالك ✅", "image": image})
     except Exception as e:
         app.logger.error("Chat failed: %s", e)
         return jsonify({"error": "حدث خطأ، عاود جرب."}), 500
